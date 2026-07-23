@@ -1,0 +1,920 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Emoji 神魔之塔 - 8-bit 時之笛音樂完全體</title>
+    <style>
+        :root {
+            --bg-color: #0b0f19;
+            --panel-bg: #1e293b;
+            --text-color: #f8fafc;
+            --grid-size: 60px;
+            --accent: #38bdf8;
+        }
+
+        @media (max-width: 480px) {
+            :root {
+                --grid-size: 50px;
+            }
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: system-ui, -apple-system, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 10px;
+        }
+
+        #game-container {
+            width: 100%;
+            max-width: 450px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .panel {
+            background: var(--panel-bg);
+            border-radius: 12px;
+            padding: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+        }
+
+        /* 8-bit BGM 控制列 */
+        .bgm-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: #0f172a;
+            padding: 8px 12px;
+            border-radius: 8px;
+            border: 1px solid #334155;
+        }
+        .bgm-title {
+            font-size: 12px;
+            color: var(--accent);
+            font-weight: bold;
+        }
+
+        /* 敵方區 */
+        .enemy-area {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        .enemy-emoji {
+            font-size: 3.5rem;
+            line-height: 1;
+        }
+        .enemy-details {
+            flex: 1;
+        }
+        .badge {
+            background: #ef4444;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: bold;
+        }
+
+        /* 血條與計時條 */
+        .bar-bg {
+            background: #334155;
+            border-radius: 6px;
+            height: 16px;
+            overflow: hidden;
+            position: relative;
+            margin-top: 4px;
+        }
+        .bar-fill {
+            height: 100%;
+            transition: width 0.2s ease;
+        }
+        .hp-text {
+            position: absolute;
+            width: 100%;
+            text-align: center;
+            font-size: 11px;
+            line-height: 16px;
+            font-weight: bold;
+            text-shadow: 1px 1px 2px #000;
+        }
+
+        /* 倒數計時條 */
+        .timer-container {
+            height: 8px;
+            background: #1e293b;
+            border-radius: 4px;
+            overflow: hidden;
+            display: none;
+        }
+        #timer-bar {
+            width: 100%;
+            height: 100%;
+            background: #eab308;
+        }
+
+        /* 隊伍區 */
+        .team-grid {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 4px;
+            background: #0f172a;
+            padding: 6px;
+            border-radius: 8px;
+        }
+        .member {
+            background: #1e293b;
+            border-radius: 6px;
+            padding: 4px 2px;
+            text-align: center;
+            cursor: pointer;
+            border: 2px solid transparent;
+            position: relative;
+        }
+        .member.ready {
+            border-color: #3b82f6;
+            animation: pulse 1.5s infinite;
+        }
+        .member-icon { font-size: 1.8rem; }
+        .member-attr { font-size: 10px; margin-top: 2px; }
+
+        /* 盤面 */
+        #board-wrapper {
+            background: #090d16;
+            padding: 6px;
+            border-radius: 12px;
+            display: flex;
+            justify-content: center;
+        }
+        #board {
+            display: grid;
+            grid-template-columns: repeat(6, var(--grid-size));
+            grid-template-rows: repeat(5, var(--grid-size));
+            gap: 4px;
+            touch-action: none;
+        }
+        .orb {
+            background: #1e293b;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: calc(var(--grid-size) * 0.65);
+            cursor: pointer;
+            box-shadow: inset 0 -4px 6px rgba(0,0,0,0.6), 0 2px 4px rgba(0,0,0,0.4);
+        }
+        .orb.dragging {
+            opacity: 0.5;
+            transform: scale(1.1);
+            z-index: 10;
+            box-shadow: 0 0 15px #fff;
+        }
+
+        /* 日誌 */
+        .log-box {
+            background: #0f172a;
+            border-radius: 6px;
+            padding: 8px;
+            height: 80px;
+            overflow-y: auto;
+            font-size: 12px;
+            color: #94a3b8;
+            line-height: 1.5;
+        }
+
+        button {
+            padding: 6px 12px;
+            background: #3b82f6;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-weight: bold;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        button.secondary { background: #4b5563; }
+        button.active { background: #ef4444; }
+
+        select {
+            background: #334155;
+            color: #fff;
+            border: 1px solid #475569;
+            padding: 4px;
+            border-radius: 4px;
+            font-size: 12px;
+        }
+
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.7); }
+            70% { box-shadow: 0 0 0 6px rgba(59, 130, 246, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0); }
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <!-- 8-bit BGM 控制列 -->
+    <div class="bgm-bar">
+        <div class="bgm-title">🎵 8-bit BGM: <span id="bgm-name">music01</span></div>
+        <div style="display:flex; gap:6px;">
+            <select id="track-select" onchange="changeBgmTrack()">
+                <option value="music01">music01</option>
+                <option value="music02">music02</option>
+                <option value="music03">music03</option>
+                <option value="music04">music04</option>
+                <option value="music05">music05</option>
+            </select>
+            <button id="bgm-btn" onclick="toggleBgm()">▶️ 音樂</button>
+        </div>
+    </div>
+
+    <!-- 敵方區 -->
+    <div class="panel enemy-area">
+        <div id="enemy-pic" class="enemy-emoji">👹</div>
+        <div class="enemy-details">
+            <div style="display:flex; justify-content:space-between; font-weight:bold;">
+                <span id="enemy-title">關卡 1 守護者</span>
+                <span id="enemy-shield" class="badge">🖐️ 3+ Combo 盾</span>
+            </div>
+            <div style="font-size: 12px; color: #94a3b8; margin-top:2px;" id="enemy-stats">ATK: 3000 | CD: 3</div>
+            <div class="bar-bg">
+                <div id="enemy-bar" class="bar-fill" style="width:100%; background:#ef4444;"></div>
+                <div id="enemy-hp-text" class="hp-text">0/0</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 計時條 -->
+    <div class="timer-container" id="timer-container">
+        <div id="timer-bar"></div>
+    </div>
+
+    <!-- 隊伍區 -->
+    <div class="panel">
+        <div style="display:flex; justify-content:space-between; font-size:13px; font-weight:bold; margin-bottom:4px;">
+            <span>🧙‍♂️ 召喚師隊伍 (點擊卡牌釋放技能)</span>
+            <span id="combo-text" style="color:#eab308;">Combo: 0</span>
+        </div>
+        <div class="team-grid" id="team-ui"></div>
+        <div class="bar-bg" style="margin-top: 6px;">
+            <div id="player-bar" class="bar-fill" style="width:100%; background:#22c55e;"></div>
+            <div id="player-hp-text" class="hp-text">0/0</div>
+        </div>
+    </div>
+
+    <!-- 盤面 -->
+    <div id="board-wrapper">
+        <div id="board"></div>
+    </div>
+
+    <!-- 存檔與系統控制 -->
+    <div class="panel" style="display:flex; flex-direction:column; gap:6px;">
+        <div style="display:flex; gap:6px;">
+            <button onclick="exportGame()" style="flex:1;">💾 匯出存檔 JSON</button>
+            <button onclick="document.getElementById('file-input').click()" class="secondary" style="flex:1;">📂 匯入 JSON</button>
+            <input type="file" id="file-input" style="display:none" accept=".json" onchange="importGame(event)">
+        </div>
+        <div class="log-box" id="log-box">遊戲初始化成功！音樂預設點擊畫面上任意處即可啟動。</div>
+    </div>
+</div>
+
+<script>
+    /* ===================================================
+     * 1. 8-bit 音效與全新 5 音符背景音樂引擎 (Web Audio API)
+     * =================================================== */
+    let audioCtx = null;
+    let bgmPlaying = false;
+    let bgmTimer = null;
+    let bgmStepIndex = 0;
+    let currentTrack = 'music01';
+
+    // 全新替換的 5 個音符頻率 (A Minor Pentatonic Scale: A4, C5, D5, E5, G5)
+    const OCARINA_NOTES = {
+        'A': 440.00, // A4
+        'D': 523.25, // C5
+        'R': 587.33, // D5
+        'L': 659.25, // E5
+        'U': 783.99, // G5
+        '-': 0
+    };
+
+    // 以新音階編排的 5 首樂曲 (music01 - music05)
+    const BGM_TRACKS = {
+        music01: [
+            { note: 'A', duration: 1 }, { note: 'D', duration: 1 }, { note: 'R', duration: 1 }, { note: 'L', duration: 2 },
+            { note: 'U', duration: 1 }, { note: 'L', duration: 1 }, { note: 'R', duration: 2 },
+            { note: 'D', duration: 1 }, { note: 'R', duration: 1 }, { note: 'L', duration: 1 }, { note: 'A', duration: 2 },
+            { note: '-', duration: 1 }
+        ],
+        music02: [
+            { note: 'L', duration: 0.5 }, { note: 'U', duration: 0.5 }, { note: 'L', duration: 1 },
+            { note: 'R', duration: 0.5 }, { note: 'L', duration: 0.5 }, { note: 'R', duration: 1 },
+            { note: 'D', duration: 0.5 }, { note: 'R', duration: 0.5 }, { note: 'D', duration: 0.5 }, { note: 'A', duration: 1.5 },
+            { note: '-', duration: 1 }
+        ],
+        music03: [
+            { note: 'A', duration: 1.5 }, { note: 'R', duration: 1.5 }, { note: 'U', duration: 1 }, { note: 'L', duration: 2 },
+            { note: 'D', duration: 1.5 }, { note: 'L', duration: 1.5 }, { note: 'U', duration: 1 }, { note: 'R', duration: 2 },
+            { note: '-', duration: 1 }
+        ],
+        music04: [
+            { note: 'D', duration: 0.75 }, { note: 'R', duration: 0.75 }, { note: 'L', duration: 0.75 }, { note: 'U', duration: 1.75 },
+            { note: 'L', duration: 0.75 }, { note: 'R', duration: 0.75 }, { note: 'D', duration: 0.75 }, { note: 'A', duration: 1.75 },
+            { note: '-', duration: 1 }
+        ],
+        music05: [
+            { note: 'U', duration: 1 }, { note: 'L', duration: 1 }, { note: 'R', duration: 1 }, { note: 'D', duration: 1 },
+            { note: 'A', duration: 2 }, { note: 'R', duration: 2 },
+            { note: 'L', duration: 1 }, { note: 'U', duration: 1 }, { note: 'L', duration: 2 },
+            { note: '-', duration: 2 }
+        ]
+    };
+
+    function initAudio() {
+        if (!audioCtx) {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+    }
+
+    // 播放背景音樂單顆音符
+    function playBgmTone(freq, duration) {
+        if (!audioCtx || freq === 0) return;
+        const now = audioCtx.currentTime;
+
+        // 主旋律: 方波
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration * 0.4);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + duration * 0.4);
+
+        // 伴奏 Bass: 三角波
+        const bassOsc = audioCtx.createOscillator();
+        const bassGain = audioCtx.createGain();
+        bassOsc.type = 'triangle';
+        bassOsc.frequency.setValueAtTime(freq / 2, now);
+        bassGain.gain.setValueAtTime(0.12, now);
+        bassGain.gain.exponentialRampToValueAtTime(0.01, now + duration * 0.45);
+
+        bassOsc.connect(bassGain);
+        bassGain.connect(audioCtx.destination);
+        bassOsc.start(now);
+        bassOsc.stop(now + duration * 0.45);
+    }
+
+    // 音樂循環播報器
+    function bgmLoop() {
+        if (!bgmPlaying) return;
+        const track = BGM_TRACKS[currentTrack];
+        const step = track[bgmStepIndex];
+        const tempo = 320;
+        const duration = step.duration * (tempo / 1000);
+
+        if (step.note !== '-') {
+            playBgmTone(OCARINA_NOTES[step.note], duration);
+        }
+
+        bgmStepIndex = (bgmStepIndex + 1) % track.length;
+        bgmTimer = setTimeout(bgmLoop, step.duration * tempo);
+    }
+
+    function toggleBgm() {
+        initAudio();
+        const btn = document.getElementById('bgm-btn');
+        if (bgmPlaying) {
+            bgmPlaying = false;
+            clearTimeout(bgmTimer);
+            btn.textContent = '▶️ 音樂';
+            btn.classList.remove('active');
+        } else {
+            bgmPlaying = true;
+            bgmStepIndex = 0;
+            btn.textContent = '⏹️ 暫停';
+            btn.classList.add('active');
+            bgmLoop();
+        }
+    }
+
+    function changeBgmTrack() {
+        currentTrack = document.getElementById('track-select').value;
+        document.getElementById('bgm-name').textContent = currentTrack;
+        bgmStepIndex = 0;
+        if (bgmPlaying) {
+            clearTimeout(bgmTimer);
+            bgmLoop();
+        }
+    }
+
+    // 遊戲動作 8-bit 音效發聲器
+    function playSfx(type, param) {
+        initAudio();
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+
+        if (type === 'swap') { // 滑珠聲
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(400, now);
+            osc.frequency.exponentialRampToValueAtTime(800, now + 0.05);
+            gain.gain.setValueAtTime(0.05, now);
+            gain.gain.linearRampToValueAtTime(0, now + 0.05);
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.start(now); osc.stop(now + 0.05);
+        } 
+        else if (type === 'combo') { // Combo 消除音效
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'square';
+            const basePitch = 500 + (param * 100);
+            osc.frequency.setValueAtTime(basePitch, now);
+            gain.gain.setValueAtTime(0.12, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.start(now); osc.stop(now + 0.15);
+        }
+        else if (type === 'skill') { // 施放技能聲
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(300, now);
+            osc.frequency.exponentialRampToValueAtTime(1200, now + 0.3);
+            gain.gain.setValueAtTime(0.15, now);
+            gain.gain.linearRampToValueAtTime(0, now + 0.3);
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.start(now); osc.stop(now + 0.3);
+        }
+        else if (type === 'hurt') { // 被打音效
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(150, now);
+            osc.frequency.linearRampToValueAtTime(60, now + 0.2);
+            gain.gain.setValueAtTime(0.2, now);
+            gain.gain.linearRampToValueAtTime(0, now + 0.2);
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.start(now); osc.stop(now + 0.2);
+        }
+    }
+
+    /* ===================================================
+     * 2. 遊戲核心邏輯
+     * =================================================== */
+    const ROWS = 5, COLS = 6;
+    const ORBS = { '🔥':'fire', '💧':'water', '🌿':'earth', '✨':'light', '🌙':'dark', '❤️':'heal' };
+    const ORB_TYPES = Object.keys(ORBS);
+
+    const ATTR_MULTIPLIERS = {
+        fire:  { earth: 1.5, water: 0.5 },
+        water: { fire: 1.5,  earth: 0.5 },
+        earth: { water: 1.5, fire: 0.5 },
+        light: { dark: 1.5 },
+        dark:  { light: 1.5 }
+    };
+
+    const PLAYER_TEAM = [
+        { name: "火麟兵", emoji: "🦁", attr: "fire", skillName: "全板轉火", cd: 8, maxCd: 8 },
+        { name: "海浪靈", emoji: "🧜‍♀️", attr: "water", skillName: "水之治癒", cd: 6, maxCd: 6 },
+        { name: "世界樹", emoji: "🌲", attr: "earth", skillName: "大地威壓", cd: 10, maxCd: 10 },
+        { name: "聖天使", emoji: "👼", attr: "light", skillName: "光之爆發", cd: 7, maxCd: 7 },
+        { name: "惡魔王", emoji: "😈", attr: "dark", skillName: "破防秘術", cd: 9, maxCd: 9 },
+        { name: "命運之輪", emoji: "🔮", attr: "light", skillName: "隨機充能", cd: 5, maxCd: 5 }
+    ];
+
+    const ENEMY_POOL = [
+        { emoji: "👹", name: "煉獄赤鬼", attr: "fire" },
+        { emoji: "🐉", name: "深海巨龍", attr: "water" },
+        { emoji: "🗿", name: "遠古石像", attr: "earth" },
+        { emoji: "🦄", name: "神聖獨角獸", attr: "light" },
+        { emoji: "🧛", name: "暗夜吸血鬼", attr: "dark" }
+    ];
+
+    const SHIELDS = [
+        { type: "none", label: "無特殊盾" },
+        { type: "combo", value: 3, label: "3+ Combo 盾" },
+        { type: "combo", value: 5, label: "5+ Combo 盾" },
+        { type: "absorb", value: "fire", label: "火屬吸收盾" },
+        { type: "absorb", value: "water", label: "水屬吸收盾" }
+    ];
+
+    let gameState = {
+        stage: 1, playerHp: 25000, playerMaxHp: 25000,
+        enemy: {}, board: [], teamSkillsCd: [8, 6, 10, 7, 9, 5]
+    };
+
+    let isDragging = false, draggedIndex = null, isProcessing = false;
+    let timerInterval = null, moveTimeLeft = 5.0;
+    let ignoreShieldThisTurn = false;
+
+    function initGame() {
+        if (!gameState.board || gameState.board.length !== ROWS * COLS) generateRandomBoard();
+        if (!gameState.enemy || !gameState.enemy.hp) spawnEnemy();
+        renderBoard(); renderTeam(); updateUI();
+    }
+
+    function generateRandomBoard() {
+        gameState.board = [];
+        for (let i = 0; i < ROWS * COLS; i++) {
+            gameState.board.push(ORB_TYPES[Math.floor(Math.random() * ORB_TYPES.length)]);
+        }
+    }
+
+    function spawnEnemy() {
+        let base = ENEMY_POOL[Math.floor(Math.random() * ENEMY_POOL.length)];
+        let scale = Math.pow(1.25, gameState.stage - 1);
+        let shield = SHIELDS[0];
+        if (gameState.stage >= 2) shield = SHIELDS[1];
+        if (gameState.stage >= 4) shield = SHIELDS[Math.floor(Math.random() * SHIELDS.length)];
+
+        gameState.enemy = {
+            name: base.name, emoji: base.emoji, attr: base.attr,
+            hp: Math.floor(8000 * scale), maxHp: Math.floor(8000 * scale),
+            atk: Math.floor(3500 * scale), cd: 3, maxCd: 3, shield: shield
+        };
+    }
+
+    function renderBoard() {
+        const boardEl = document.getElementById('board');
+        boardEl.innerHTML = '';
+        gameState.board.forEach((orb, index) => {
+            const orbEl = document.createElement('div');
+            orbEl.classList.add('orb');
+            orbEl.textContent = orb;
+            orbEl.dataset.index = index;
+
+            orbEl.addEventListener('mousedown', (e) => startDrag(index));
+            orbEl.addEventListener('touchstart', (e) => { startDrag(index); e.preventDefault(); }, { passive: false });
+            boardEl.appendChild(orbEl);
+        });
+    }
+
+    window.addEventListener('mousemove', handleMove);
+    window.addEventListener('touchmove', (e) => {
+        if (!isDragging) return;
+        const touch = e.touches[0];
+        const target = document.elementFromPoint(touch.clientX, touch.clientY);
+        if (target && target.classList.contains('orb')) swapOrbs(parseInt(target.dataset.index));
+    }, { passive: false });
+
+    window.addEventListener('mouseup', endDrag);
+    window.addEventListener('touchend', endDrag);
+
+    function startDrag(index) {
+        if (isProcessing) return;
+        initAudio();
+        isDragging = true;
+        draggedIndex = index;
+        document.getElementById('board').children[index].classList.add('dragging');
+        
+        moveTimeLeft = 5.0;
+        document.getElementById('timer-container').style.display = 'block';
+        document.getElementById('timer-bar').style.width = '100%';
+        
+        clearInterval(timerInterval);
+        timerInterval = setInterval(() => {
+            moveTimeLeft -= 0.05;
+            document.getElementById('timer-bar').style.width = `${(moveTimeLeft / 5) * 100}%`;
+            if (moveTimeLeft <= 0) endDrag();
+        }, 50);
+    }
+
+    function handleMove(e) {
+        if (!isDragging) return;
+        if (e.target.classList.contains('orb')) swapOrbs(parseInt(e.target.dataset.index));
+    }
+
+    function swapOrbs(targetIndex) {
+        if (targetIndex === draggedIndex || isNaN(targetIndex) || targetIndex === null) return;
+        const r1 = Math.floor(draggedIndex / COLS), c1 = draggedIndex % COLS;
+        const r2 = Math.floor(targetIndex / COLS), c2 = targetIndex % COLS;
+        
+        if (Math.abs(r1 - r2) <= 1 && Math.abs(c1 - c2) <= 1) {
+            let temp = gameState.board[draggedIndex];
+            gameState.board[draggedIndex] = gameState.board[targetIndex];
+            gameState.board[targetIndex] = temp;
+
+            playSfx('swap');
+
+            const board = document.getElementById('board');
+            board.children[draggedIndex].classList.remove('dragging');
+            draggedIndex = targetIndex;
+            board.children[draggedIndex].classList.add('dragging');
+            renderBoard();
+        }
+    }
+
+    async function endDrag() {
+        if (!isDragging) return;
+        isDragging = false;
+        clearInterval(timerInterval);
+        document.getElementById('timer-container').style.display = 'none';
+
+        if (draggedIndex !== null && document.getElementById('board').children[draggedIndex]) {
+            document.getElementById('board').children[draggedIndex].classList.remove('dragging');
+        }
+        draggedIndex = null;
+        isProcessing = true;
+        await processElimination();
+        isProcessing = false;
+    }
+
+    async function processElimination() {
+        let totalCombo = 0;
+        let hasMatch = true;
+        let matchCounts = { fire: 0, water: 0, earth: 0, light: 0, dark: 0, heal: 0 };
+
+        while (hasMatch) {
+            let matches = checkMatches();
+            if (matches.size > 0) {
+                totalCombo++;
+                document.getElementById('combo-text').textContent = `Combo: ${totalCombo}`;
+                playSfx('combo', totalCombo);
+
+                matches.forEach(index => {
+                    let type = ORBS[gameState.board[index]];
+                    if (type) matchCounts[type]++;
+                    gameState.board[index] = null;
+                });
+
+                renderBoard();
+                await sleep(220);
+                dropOrbs();
+                renderBoard();
+                await sleep(220);
+            } else {
+                hasMatch = false;
+            }
+        }
+
+        if (totalCombo > 0) {
+            executeBattleTurn(totalCombo, matchCounts);
+        } else {
+            addLog("沒有消除任何符石。");
+            executeEnemyAttack();
+        }
+    }
+
+    function checkMatches() {
+        let matched = new Set();
+        for (let r = 0; r < ROWS; r++) {
+            for (let c = 0; c < COLS - 2; c++) {
+                let i1 = r*COLS+c, i2 = i1+1, i3 = i1+2;
+                if (gameState.board[i1] && gameState.board[i1] === gameState.board[i2] && gameState.board[i1] === gameState.board[i3]) {
+                    matched.add(i1); matched.add(i2); matched.add(i3);
+                }
+            }
+        }
+        for (let c = 0; c < COLS; c++) {
+            for (let r = 0; r < ROWS - 2; r++) {
+                let i1 = r*COLS+c, i2 = i1+COLS, i3 = i1+COLS*2;
+                if (gameState.board[i1] && gameState.board[i1] === gameState.board[i2] && gameState.board[i1] === gameState.board[i3]) {
+                    matched.add(i1); matched.add(i2); matched.add(i3);
+                }
+            }
+        }
+        return matched;
+    }
+
+    function dropOrbs() {
+        for (let c = 0; c < COLS; c++) {
+            for (let r = ROWS - 1; r >= 0; r--) {
+                let idx = r * COLS + c;
+                if (gameState.board[idx] === null) {
+                    let k = r - 1;
+                    while (k >= 0 && gameState.board[k * COLS + c] === null) k--;
+                    if (k >= 0) {
+                        gameState.board[idx] = gameState.board[k * COLS + c];
+                        gameState.board[k * COLS + c] = null;
+                    } else {
+                        gameState.board[idx] = ORB_TYPES[Math.floor(Math.random() * ORB_TYPES.length)];
+                    }
+                }
+            }
+        }
+    }
+
+    function executeBattleTurn(combo, matchCounts) {
+        addLog(`--- 結算回合: ${combo} Combo ---`);
+        if (matchCounts.heal > 0) {
+            let baseHeal = matchCounts.heal * 350 * (1 + (combo - 1) * 0.25);
+            gameState.playerHp = Math.min(gameState.playerMaxHp, gameState.playerHp + Math.floor(baseHeal));
+            addLog(`❤️ 消除心符石，恢復 ${Math.floor(baseHeal)} 點生命值。`);
+        }
+
+        let shieldPassed = true;
+        if (!ignoreShieldThisTurn && gameState.enemy.shield.type === "combo") {
+            if (combo < gameState.enemy.shield.value) {
+                shieldPassed = false;
+                addLog(`🛡️ 護盾生效：Combo 數未達 ${gameState.enemy.shield.value}，攻擊無效！`);
+            }
+        }
+
+        let totalDmg = 0;
+        PLAYER_TEAM.forEach((member) => {
+            let count = matchCounts[member.attr];
+            if (count > 0 && shieldPassed) {
+                let baseDmg = count * 400 * (1 + (combo - 1) * 0.25);
+                let mult = (ATTR_MULTIPLIERS[member.attr] && ATTR_MULTIPLIERS[member.attr][gameState.enemy.attr]) || 1.0;
+                let finalDmg = Math.floor(baseDmg * mult);
+
+                if (!ignoreShieldThisTurn && gameState.enemy.shield.type === "absorb" && gameState.enemy.shield.value === member.attr) {
+                    gameState.enemy.hp = Math.min(gameState.enemy.maxHp, gameState.enemy.hp + finalDmg);
+                    addLog(`🧬 敵方吸收盾：被轉化為生命值！`);
+                } else {
+                    totalDmg += finalDmg;
+                    addLog(`${member.emoji} 攻擊造成 ${finalDmg} 點傷害！`);
+                }
+            }
+        });
+
+        if (totalDmg > 0) gameState.enemy.hp -= totalDmg;
+        ignoreShieldThisTurn = false;
+
+        if (gameState.enemy.hp <= 0) {
+            addLog(`🎉 擊敗【${gameState.enemy.name}】！`);
+            gameState.stage++;
+            reduceCd();
+            spawnEnemy();
+        } else {
+            executeEnemyAttack();
+        }
+
+        reduceCd();
+        document.getElementById('combo-text').textContent = `Combo: 0`;
+        updateUI();
+    }
+
+    function executeEnemyAttack() {
+        gameState.enemy.cd--;
+        if (gameState.enemy.cd <= 0) {
+            playSfx('hurt');
+            gameState.playerHp -= gameState.enemy.atk;
+            addLog(`👹 【${gameState.enemy.name}】突襲造成 ${gameState.enemy.atk} 點傷害！`);
+            gameState.enemy.cd = gameState.enemy.maxCd;
+
+            if (gameState.playerHp <= 0) {
+                addLog("💀 召喚師隊伍全滅！重置回第 1 關。");
+                resetGame();
+                return;
+            }
+        }
+        updateUI();
+    }
+
+    function reduceCd() {
+        gameState.teamSkillsCd = gameState.teamSkillsCd.map(cd => Math.max(0, cd - 1));
+        renderTeam();
+    }
+
+    function renderTeam() {
+        const teamUi = document.getElementById('team-ui');
+        teamUi.innerHTML = '';
+        PLAYER_TEAM.forEach((member, i) => {
+            const currentCd = gameState.teamSkillsCd[i];
+            const memberEl = document.createElement('div');
+            memberEl.classList.add('member');
+            if (currentCd === 0) memberEl.classList.add('ready');
+
+            memberEl.innerHTML = `
+                <div class="member-icon">${member.emoji}</div>
+                <div class="member-attr" style="color:${getAttrColor(member.attr)}">${currentCd === 0 ? 'READY' : 'CD:'+currentCd}</div>
+            `;
+
+            memberEl.addEventListener('click', () => useActiveSkill(i));
+            teamUi.appendChild(memberEl);
+        });
+    }
+
+    function useActiveSkill(index) {
+        if (isProcessing || isDragging) return;
+        if (gameState.teamSkillsCd[index] > 0) {
+            addLog(`❌ 技能未冷卻完畢（還剩 ${gameState.teamSkillsCd[index]} 回合）！`);
+            return;
+        }
+
+        playSfx('skill');
+        const member = PLAYER_TEAM[index];
+        addLog(`⚡ 【${member.name}】發動：『${member.skillName}』！`);
+        gameState.teamSkillsCd[index] = member.maxCd;
+
+        switch(index) {
+            case 0:
+                gameState.board = gameState.board.map(() => '🔥');
+                renderBoard();
+                break;
+            case 1:
+                gameState.playerHp = gameState.playerMaxHp;
+                break;
+            case 2:
+                gameState.enemy.cd += 2;
+                break;
+            case 3:
+                let bonusDmg = gameState.playerMaxHp * 3;
+                gameState.enemy.hp -= bonusDmg;
+                if (gameState.enemy.hp <= 0) { gameState.stage++; spawnEnemy(); }
+                break;
+            case 4:
+                ignoreShieldThisTurn = true;
+                break;
+            case 5:
+                let randTarget = Math.floor(Math.random() * 5);
+                gameState.teamSkillsCd[randTarget] = 0;
+                break;
+        }
+
+        renderTeam();
+        updateUI();
+    }
+
+    function getAttrColor(attr) {
+        if (attr === 'fire') return '#ef4444';
+        if (attr === 'water') return '#3b82f6';
+        if (attr === 'earth') return '#22c55e';
+        if (attr === 'light') return '#eab308';
+        if (attr === 'dark') return '#a855f7';
+        return '#fff';
+    }
+
+    function updateUI() {
+        document.getElementById('player-bar').style.width = `${Math.max(0, (gameState.playerHp / gameState.playerMaxHp) * 100)}%`;
+        document.getElementById('player-hp-text').textContent = `${gameState.playerHp} / ${gameState.playerMaxHp}`;
+
+        document.getElementById('enemy-bar').style.width = `${Math.max(0, (gameState.enemy.hp / gameState.enemy.maxHp) * 100)}%`;
+        document.getElementById('enemy-hp-text').textContent = `${gameState.enemy.hp} / ${gameState.enemy.maxHp}`;
+
+        document.getElementById('enemy-pic').textContent = gameState.enemy.emoji;
+        document.getElementById('enemy-title').textContent = `關卡 ${gameState.stage} - ${gameState.enemy.name}`;
+        document.getElementById('enemy-stats').textContent = `ATK: ${gameState.enemy.atk} | CD: ${gameState.enemy.cd} | 屬性: ${gameState.enemy.attr.toUpperCase()}`;
+        
+        if (gameState.enemy.shield.type !== "none") {
+            document.getElementById('enemy-shield').style.display = "inline-block";
+            document.getElementById('enemy-shield').textContent = gameState.enemy.shield.label;
+        } else {
+            document.getElementById('enemy-shield').style.display = "none";
+        }
+    }
+
+    function addLog(msg) {
+        const logBox = document.getElementById('log-box');
+        logBox.innerHTML += `<br>${msg}`;
+        logBox.scrollTop = logBox.scrollHeight;
+    }
+
+    function sleep(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
+
+    function resetGame() {
+        gameState.stage = 1; gameState.playerHp = 25000; gameState.playerMaxHp = 25000;
+        gameState.teamSkillsCd = [8, 6, 10, 7, 9, 5];
+        generateRandomBoard(); spawnEnemy(); renderBoard(); renderTeam(); updateUI();
+    }
+
+    function exportGame() {
+        const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(gameState));
+        const downloadAnchor = document.createElement('a');
+        downloadAnchor.setAttribute("href", dataStr);
+        downloadAnchor.setAttribute("download", `tos_save_stage_${gameState.stage}.json`);
+        document.body.appendChild(downloadAnchor); downloadAnchor.click(); downloadAnchor.remove();
+        addLog("💾 遊戲 JSON 存檔已匯出！");
+    }
+
+    function importGame(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                const importedState = JSON.parse(e.target.result);
+                if (importedState.stage) {
+                    gameState = importedState;
+                    renderBoard(); renderTeam(); updateUI();
+                    addLog(`📂 成功讀取進度！回到第 ${gameState.stage} 關。`);
+                }
+            } catch (err) { alert("檔案讀取錯誤！"); }
+        };
+        reader.readAsText(file);
+    }
+
+    initGame();
+</script>
+</body>
+</html>
